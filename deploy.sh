@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy web search tool to Reachy Mini and patch the app's .env file.
+# Deploy web search + financial services tools to Reachy Mini.
 # Usage:  bash deploy.sh <TAVILY_API_KEY>
 # Example: bash deploy.sh tvly-xxxxxxxxxxxx
 
@@ -27,26 +27,33 @@ fi
 SSH="sshpass -p $ROBOT_PASS ssh -o StrictHostKeyChecking=no $ROBOT_USER@$ROBOT_IP"
 SCP="sshpass -p $ROBOT_PASS scp -o StrictHostKeyChecking=no"
 
-echo "1/4  Creating tools directory on robot..."
+echo "1/5  Creating tools directory on robot..."
 $SSH "mkdir -p $TOOLS_DIR"
 
-echo "2/4  Copying web_search.py..."
-$SCP tools/web_search.py "$ROBOT_USER@$ROBOT_IP:$TOOLS_DIR/web_search.py"
+echo "2/5  Copying tool files..."
+$SCP tools/web_search.py         "$ROBOT_USER@$ROBOT_IP:$TOOLS_DIR/web_search.py"
+$SCP tools/financial_services.py "$ROBOT_USER@$ROBOT_IP:$TOOLS_DIR/financial_services.py"
 
-echo "3/4  Installing tavily-python on robot..."
-$SSH "pip install --quiet tavily-python"
+echo "3/5  Installing Python dependencies on robot..."
+$SSH "pip install --quiet tavily-python yfinance"
 
-echo "4/4  Patching $APP_ENV on robot..."
+echo "4/5  Patching $APP_ENV on robot..."
 $SSH "
     touch $APP_ENV
-    # Remove any existing tavily/external-tools lines so we don't duplicate them.
+    # Remove any existing lines so we don't duplicate them.
     sed -i '/TAVILY_API_KEY/d; /REACHY_MINI_EXTERNAL_TOOLS_DIRECTORY/d; /AUTOLOAD_EXTERNAL_TOOLS/d' $APP_ENV
     # Append the new values.
-    printf '\n# Web search (added by deploy.sh)\nTAVILY_API_KEY=%s\nREACHY_MINI_EXTERNAL_TOOLS_DIRECTORY=%s\nAUTOLOAD_EXTERNAL_TOOLS=true\n' \
+    printf '\n# Web search + financial services (added by deploy.sh)\nTAVILY_API_KEY=%s\nREACHY_MINI_EXTERNAL_TOOLS_DIRECTORY=%s\nAUTOLOAD_EXTERNAL_TOOLS=true\n' \
         '$TAVILY_KEY' '$TOOLS_DIR' >> $APP_ENV
     echo '.env updated.'
 "
 
+echo "5/5  Done."
 echo ""
-echo "Done. Restart the conversation app on the robot to activate web search."
-echo "Test with: \"Wie hoch ist der Bitcoin Kurs?\""
+echo "Restart the conversation app on the robot to activate both tools."
+echo "Web search test:       \"Was sind die aktuellen Nachrichten?\""
+echo "Financial data tests:"
+echo "  Stock:   \"Was ist der aktuelle Kurs von Apple?\""
+echo "  Crypto:  \"Wie hoch ist der Bitcoin Kurs?\""
+echo "  Forex:   \"Wie ist der aktuelle EUR/USD Kurs?\""
+echo "  Index:   \"Wie steht der DAX gerade?\""
